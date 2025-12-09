@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bitcoin Trend Analyzer</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Bitcoin Trend Analyzer</h1>
+            <p class="subtitle">Lambda Architecture Dashboard</p>
+            <p class="last-update">Last updated: <span id="lastUpdate"><%= lastUpdate %></span></p>
+        </header>
+
+        <!-- Summary Cards -->
+        <section class="summary-cards">
+            <div class="card">
+                <h3>Historical Data</h3>
+                <div class="card-content">
+                    <% if (batchData.length > 0) { %>
+                        <% const latest = batchData[batchData.length - 1]; %>
+                        <p class="big-number">$<%= latest.close ? latest.close.toLocaleString() : 'N/A' %></p>
+                        <p class="label">Close Price (<%= latest.trade_date %>)</p>
+                        <div class="metrics">
+                            <div class="metric">
+                                <span class="value">$<%= latest.ma_7 ? latest.ma_7.toLocaleString() : 'N/A' %></span>
+                                <span class="label">7-Day MA</span>
+                            </div>
+                            <div class="metric">
+                                <span class="value">$<%= latest.ma_30 ? latest.ma_30.toLocaleString() : 'N/A' %></span>
+                                <span class="label">30-Day MA</span>
+                            </div>
+                        </div>
+                    <% } else { %>
+                        <p class="no-data">No batch data available</p>
+                    <% } %>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>Real-Time Data</h3>
+                <div class="card-content">
+                    <% if (speedData.length > 0) { %>
+                        <% const latestRT = speedData[speedData.length - 1]; %>
+                        <p class="big-number realtime">$<%= latestRT.close ? latestRT.close.toLocaleString() : 'N/A' %></p>
+                        <p class="label">Latest Price</p>
+                        <div class="metrics">
+                            <div class="metric">
+                                <span class="value"><%= latestRT.trade_count || 0 %></span>
+                                <span class="label">Trades/min</span>
+                            </div>
+                            <div class="metric">
+                                <span class="value"><%= latestRT.volume ? latestRT.volume.toFixed(4) : '0' %> BTC</span>
+                                <span class="label">Volume/min</span>
+                            </div>
+                        </div>
+                    <% } else { %>
+                        <p class="no-data">No real-time data available</p>
+                    <% } %>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>System Status</h3>
+                <div class="card-content">
+                    <div class="status-items">
+                        <div class="status-item">
+                            <span class="status-indicator <%= batchData.length > 0 ? 'active' : 'inactive' %>"></span>
+                            <span>Batch Layer</span>
+                            <span class="count"><%= batchData.length %> days</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-indicator <%= speedData.length > 0 ? 'active' : 'inactive' %>"></span>
+                            <span>Speed Layer</span>
+                            <span class="count"><%= speedData.length %> windows</span>
+                        </div>
+                    </div>
+                    <button onclick="refreshData()" class="refresh-btn">Refresh Data</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Historical Price Chart -->
+        <section class="chart-section">
+            <h2>Historical Price Trend</h2>
+            <div class="chart-container">
+                <canvas id="historicalChart"></canvas>
+            </div>
+        </section>
+
+        <!-- Moving Averages Chart -->
+        <section class="chart-section">
+            <h2>Moving Averages Comparison</h2>
+            <div class="chart-container">
+                <canvas id="maChart"></canvas>
+            </div>
+        </section>
+
+        <!-- Real-Time Price Chart -->
+        <% if (speedData.length > 0) { %>
+        <section class="chart-section">
+            <h2>Real-Time Price (Last Hour)</h2>
+            <div class="chart-container">
+                <canvas id="realtimeChart"></canvas>
+            </div>
+        </section>
+        <% } %>
+
+        <!-- Volatility Chart -->
+        <section class="chart-section">
+            <h2>7-Day Rolling Volatility</h2>
+            <div class="chart-container">
+                <canvas id="volatilityChart"></canvas>
+            </div>
+        </section>
+
+        <footer>
+            <p>MPCS Big Data Analytics - Lambda Architecture Project</p>
+            <p>Data Source: Historical CSV + Binance Real-Time Trades</p>
+        </footer>
+    </div>
+
+    <script>
+        // Batch data from server
+        const batchData = <%- JSON.stringify(batchData) %>;
+        const speedData = <%- JSON.stringify(speedData) %>;
+
+        // Chart colors
+        const colors = {
+            primary: '#f7931a',
+            secondary: '#4a90d9',
+            tertiary: '#50c878',
+            background: 'rgba(247, 147, 26, 0.1)',
+            grid: '#333'
+        };
+
+        // Initialize Historical Price Chart
+        if (batchData.length > 0) {
+            const historicalCtx = document.getElementById('historicalChart').getContext('2d');
+            new Chart(historicalCtx, {
+                type: 'line',
+                data: {
+                    labels: batchData.map(d => d.trade_date),
+                    datasets: [{
+                        label: 'Close Price',
+                        data: batchData.map(d => d.close),
+                        borderColor: colors.primary,
+                        backgroundColor: colors.background,
+                        fill: true,
+                        tension: 0.1,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            display: true,
+                            grid: { color: colors.grid },
+                            ticks: { maxTicksLimit: 12 }
+                        },
+                        y: {
+                            display: true,
+                            grid: { color: colors.grid },
+                            ticks: {
+                                callback: value => '$' + value.toLocaleString()
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Moving Averages Chart
+            const maCtx = document.getElementById('maChart').getContext('2d');
+            new Chart(maCtx, {
+                type: 'line',
+                data: {
+                    labels: batchData.map(d => d.trade_date),
+                    datasets: [
+                        {
+                            label: 'Close Price',
+                            data: batchData.map(d => d.close),
+                            borderColor: colors.primary,
+                            borderWidth: 1,
+                            pointRadius: 0,
+                            fill: false
+                        },
+                        {
+                            label: '7-Day MA',
+                            data: batchData.map(d => d.ma_7),
+                            borderColor: colors.secondary,
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            fill: false
+                        },
+                        {
+                            label: '30-Day MA',
+                            data: batchData.map(d => d.ma_30),
+                            borderColor: colors.tertiary,
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top' }
+                    },
+                    scales: {
+                        x: {
+                            display: true,
+                            grid: { color: colors.grid },
+                            ticks: { maxTicksLimit: 12 }
+                        },
+                        y: {
+                            display: true,
+                            grid: { color: colors.grid },
+                            ticks: {
+                                callback: value => '$' + value.toLocaleString()
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Volatility Chart
+            const volCtx = document.getElementById('volatilityChart').getContext('2d');
+            new Chart(volCtx, {
+                type: 'line',
+                data: {
+                    labels: batchData.map(d => d.trade_date),
+                    datasets: [{
+                        label: '7-Day Volatility',
+                        data: batchData.map(d => d.volatility_7d),
+                        borderColor: '#e74c3c',
+                        backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                        fill: true,
+                        tension: 0.1,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            display: true,
+                            grid: { color: colors.grid },
+                            ticks: { maxTicksLimit: 12 }
+                        },
+                        y: {
+                            display: true,
+                            grid: { color: colors.grid }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Real-Time Chart
+        if (speedData.length > 0) {
+            const rtCtx = document.getElementById('realtimeChart').getContext('2d');
+            new Chart(rtCtx, {
+                type: 'line',
+                data: {
+                    labels: speedData.map(d => {
+                        const date = new Date(d.window_end);
+                        return date.toLocaleTimeString();
+                    }),
+                    datasets: [{
+                        label: 'Price',
+                        data: speedData.map(d => d.close),
+                        borderColor: colors.primary,
+                        backgroundColor: colors.background,
+                        fill: true,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            display: true,
+                            grid: { color: colors.grid }
+                        },
+                        y: {
+                            display: true,
+                            grid: { color: colors.grid },
+                            ticks: {
+                                callback: value => '$' + value.toLocaleString()
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Refresh data function
+        async function refreshData() {
+            try {
+                const response = await fetch('/api/refresh', { method: 'POST' });
+                const result = await response.json();
+                if (result.success) {
+                    location.reload();
+                } else {
+                    alert('Error refreshing data: ' + result.error);
+                }
+            } catch (err) {
+                alert('Error refreshing data: ' + err.message);
+            }
+        }
+
+        // Auto-refresh every 60 seconds
+        setInterval(() => {
+            location.reload();
+        }, 60000);
+    </script>
+</body>
+</html>
