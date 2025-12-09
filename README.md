@@ -2,6 +2,8 @@
 
 A Lambda Architecture implementation for analyzing Bitcoin market trends using Apache Spark, Kafka, and HDFS.
 
+**GitHub Repository**: [https://github.com/BX-D/Bitcoin-Analyzer](https://github.com/BX-D/Bitcoin-Analyzer)
+
 ## Architecture Overview
 
 This project implements a three-layer Lambda Architecture for real-time and historical Bitcoin market analysis:
